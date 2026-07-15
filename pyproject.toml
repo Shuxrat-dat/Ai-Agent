@@ -1,0 +1,28 @@
+[project]
+name = "trading-agent"
+version = "0.1.0"
+description = "Personal AI trading assistant: knowledge base, market monitoring, analysis, notifications"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "lancedb>=0.15",
+    "pyarrow>=17",
+    "ollama>=0.4",
+    "python-frontmatter>=1.1",
+    "watchdog>=5",
+    "typer>=0.12",
+    "rich>=13",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic-settings>=2.5",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
