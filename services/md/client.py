@@ -43,6 +43,23 @@ class Tick:
     ask: float
 
 
+@dataclass
+class DealRecord:
+    """Сырая сделка из истории счёта (read-only). entry: 0=вход, 1=выход."""
+
+    time: datetime
+    symbol: str
+    type: int  # 0=buy, 1=sell
+    entry: int
+    volume: float
+    price: float
+    profit: float
+    commission: float
+    swap: float
+    fee: float
+    position_id: int
+
+
 class MT5Client:
     def __init__(self, terminal_path: str = ""):
         self._terminal_path = terminal_path
@@ -154,6 +171,32 @@ class MT5Client:
             bid=float(t.bid),
             ask=float(t.ask),
         )
+
+    def deals(self, days: int = 90) -> list[DealRecord]:
+        """История сделок счёта за N дней (только торговые, без балансовых операций)."""
+        from datetime import timedelta
+
+        now = datetime.now()
+        raw = mt5.history_deals_get(now - timedelta(days=days), now + timedelta(days=1))
+        if raw is None:
+            raise MT5Error(f"История сделок недоступна: {mt5.last_error()}")
+        return [
+            DealRecord(
+                time=datetime.fromtimestamp(int(d.time), tz=timezone.utc).replace(tzinfo=None),
+                symbol=d.symbol,
+                type=int(d.type),
+                entry=int(d.entry),
+                volume=float(d.volume),
+                price=float(d.price),
+                profit=float(d.profit),
+                commission=float(d.commission),
+                swap=float(d.swap),
+                fee=float(getattr(d, "fee", 0.0)),
+                position_id=int(d.position_id),
+            )
+            for d in raw
+            if d.symbol  # балансовые операции (пополнения) имеют пустой символ
+        ]
 
     def snapshot(self, symbol: str, counts: dict[str, int] | None = None) -> dict:
         """Пакет для мультитаймфрейм-анализа (M4): тик + свечи всех ТФ."""

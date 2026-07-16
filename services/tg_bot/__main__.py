@@ -56,7 +56,17 @@ def main() -> None:
             logging.getLogger(__name__).exception("chart render failed")
         return format_report(report), chart_path
 
-    app = BotApp(settings, answerer, store, analyzer=analyzer)
+    def journal(days: int) -> str:
+        from services.journal.stats import compute_stats, format_stats
+        from services.journal.trades import build_trades
+        from services.md.client import MT5Client
+        from services.md.config import get_settings as md_settings
+
+        with MT5Client(md_settings().terminal_path) as client:
+            trades = build_trades(client.deals(days))
+        return format_stats(compute_stats(trades), days)
+
+    app = BotApp(settings, answerer, store, analyzer=analyzer, journal=journal)
     asyncio.run(app.run())
 
 
