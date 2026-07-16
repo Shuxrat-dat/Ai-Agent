@@ -36,6 +36,21 @@ uv run python -m services.kb.api
 uv run python -m services.tg_bot
 ```
 
+## Автозапуск (Windows)
+
+Бот и watch-индексация стартуют при входе в систему и перезапускаются при падении:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
+# запустить сразу, не дожидаясь перелогина:
+schtasks /run /tn TradingAgent-Bot
+schtasks /run /tn TradingAgent-KBWatch
+```
+
+Логи: `data\logs\bot.log`, `data\logs\kb-watch.log` (ротация на 5 МБ).
+Удалить: `schtasks /delete /tn TradingAgent-Bot /f` (и `TradingAgent-KBWatch`).
+Для `/analyze` терминал MT5 должен быть запущен и авторизован; Ollama стартует с Windows сама.
+
 ## Структура
 
 ```
