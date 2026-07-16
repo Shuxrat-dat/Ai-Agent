@@ -48,7 +48,9 @@ def levels(symbol: str = typer.Argument("XAUUSD")) -> None:
 
 @app.command()
 def analyze(symbol: str = typer.Argument("XAUUSD")) -> None:
-    """Полный анализ: фичи → LLM-интерпретация с RAG → валидированный отчёт."""
+    """Полный анализ: фичи → LLM-интерпретация с RAG → валидированный отчёт + график."""
+    from .chart import render_chart
+
     kb_settings, _, search = build_search_service()
     engine = AnalysisEngine(
         search, build_llm(), log_dir=kb_settings.data_dir / "analysis-log"
@@ -61,6 +63,33 @@ def analyze(symbol: str = typer.Argument("XAUUSD")) -> None:
     with console.status("[cyan]Анализ…[/]"):
         report = engine.analyze(symbol, snap)
     console.print(format_report(report))
+    path = render_chart(
+        report.symbol, "H1", snap["candles"]["H1"], report.features.levels,
+        report.price, kb_settings.data_dir / "charts",
+    )
+    console.print(f"График: [green]{path}[/]")
+
+
+@app.command()
+def chart(
+    symbol: str = typer.Argument("XAUUSD"),
+    timeframe: str = typer.Option("H1", "-t"),
+) -> None:
+    """Только график с уровнями, без LLM (быстрая визуальная сверка)."""
+    from .chart import render_chart
+    from services.kb.config import get_settings as kb_get_settings
+
+    try:
+        snap = _snapshot(symbol)
+    except MT5Error as exc:
+        console.print(f"[red]Ошибка:[/] {exc}")
+        raise typer.Exit(1)
+    feats = extract_features(symbol, snap)
+    path = render_chart(
+        feats.symbol, timeframe.upper(), snap["candles"][timeframe.upper()],
+        feats.levels, feats.price, kb_get_settings().data_dir / "charts",
+    )
+    console.print(f"График: [green]{path}[/]")
 
 
 if __name__ == "__main__":

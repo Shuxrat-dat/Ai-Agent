@@ -31,7 +31,8 @@ def main() -> None:
     logging.getLogger(__name__).info("LLM-провайдер: %s", llm.name)
     answerer = RagAnswerer(search, llm, top_k=settings.rag_top_k)
 
-    def analyzer(symbol: str) -> str:
+    def analyzer(symbol: str) -> tuple[str, str | None]:
+        from services.analysis.chart import render_chart
         from services.analysis.engine import AnalysisEngine, format_report
         from services.md.client import MT5Client
         from services.md.config import get_settings as md_settings
@@ -41,7 +42,19 @@ def main() -> None:
         engine = AnalysisEngine(
             search, llm, log_dir=kb_settings.data_dir / "analysis-log"
         )
-        return format_report(engine.analyze(symbol, snapshot))
+        report = engine.analyze(symbol, snapshot)
+        chart_path: str | None = None
+        try:
+            chart_path = str(
+                render_chart(
+                    report.symbol, "H1", snapshot["candles"]["H1"],
+                    report.features.levels, report.price,
+                    kb_settings.data_dir / "charts",
+                )
+            )
+        except Exception:  # график — бонус, его сбой не должен ломать анализ
+            logging.getLogger(__name__).exception("chart render failed")
+        return format_report(report), chart_path
 
     app = BotApp(settings, answerer, store, analyzer=analyzer)
     asyncio.run(app.run())

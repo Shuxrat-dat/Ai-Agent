@@ -7,7 +7,7 @@ from collections import defaultdict, deque
 from aiogram import Bot, Dispatcher, F
 from aiogram.enums import ChatAction
 from aiogram.filters import Command, CommandStart
-from aiogram.types import Message
+from aiogram.types import FSInputFile, Message
 
 from services.kb.store import KBStore
 
@@ -94,11 +94,14 @@ class BotApp:
             symbol = parts[1].strip().upper() if len(parts) > 1 else "XAUUSD"
             await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
             try:
-                report_text = await asyncio.to_thread(self.analyzer, symbol)
+                report_text, chart_path = await asyncio.to_thread(self.analyzer, symbol)
             except Exception as exc:  # noqa: BLE001 — ошибка одного анализа не роняет бота
                 logger.exception("Analyze failed")
                 await message.answer(f"⚠️ Анализ не удался: {exc}")
                 return
+            if chart_path:
+                caption = report_text.splitlines()[0] if report_text else symbol
+                await message.answer_photo(FSInputFile(chart_path), caption=caption)
             for part in split_for_telegram(report_text):
                 await message.answer(part)
 
