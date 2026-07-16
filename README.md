@@ -9,7 +9,7 @@
 |---|---|---|
 | M0 | Фундамент репозитория | ✅ |
 | M1 | База знаний: RAG по Obsidian vault | ✅ MVP |
-| M2 | Telegram-бот | — |
+| M2 | Telegram-бот | ✅ MVP |
 | M3 | Рыночные данные (MetaTrader 5) | — |
 | M4 | Аналитический движок v1 | — |
 
@@ -29,8 +29,11 @@ uv run python -m services.kb.cli search "правила отбора уровн�
 uv run python -m services.kb.cli watch          # авто-переиндексация при изменениях
 uv run python -m services.kb.cli stats
 
-# HTTP API (для будущих сервисов: Telegram-бот и т.д.; host/port — из .env KB_API_*)
+# HTTP API (для сторонних потребителей; host/port — из .env KB_API_*)
 uv run python -m services.kb.api
+
+# Telegram-бот (нужны TG_BOT_TOKEN и TG_ALLOWED_USER_IDS в .env)
+uv run python -m services.tg_bot
 ```
 
 ## Структура
