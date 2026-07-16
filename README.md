@@ -29,8 +29,8 @@ uv run python -m services.kb.cli search "правила отбора уровн�
 uv run python -m services.kb.cli watch          # авто-переиндексация при изменениях
 uv run python -m services.kb.cli stats
 
-# HTTP API (для будущих сервисов: Telegram-бот и т.д.)
-uv run uvicorn services.kb.api:app --host 127.0.0.1 --port 8010
+# HTTP API (для будущих сервисов: Telegram-бот и т.д.; host/port — из .env KB_API_*)
+uv run python -m services.kb.api
 ```
 
 ## Структура
