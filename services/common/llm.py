@@ -1,17 +1,33 @@
-"""LLM providers behind one tiny interface (ADR-0002): swapping the vendor
-must not touch RAG logic or the bot. `complete(messages) -> str`."""
+"""LLM providers behind one tiny interface (ADR-0002), shared by all services:
+swapping the vendor must not touch consumers. `complete(messages) -> str`."""
 
 import logging
 import re
+from pathlib import Path
 
 import ollama
 from openai import OpenAI, OpenAIError
-
-from .config import Settings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
+
+
+class LLMSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # "openai" (основной, ADR-0002) или "ollama" (локальный резерв без затрат)
+    llm_provider: str = "openai"
+    openai_api_key: str = ""
+    openai_model: str = "gpt-5.4-mini"
+    ollama_host: str = "http://127.0.0.1:11434"
+    ollama_chat_model: str = "qwen3:8b"
 
 
 class LLMError(RuntimeError):
@@ -69,7 +85,8 @@ def _openai_message(exc: OpenAIError) -> str:
     return f"LLM недоступен: {text}"
 
 
-def build_llm(settings: Settings):
+def build_llm(settings: LLMSettings | None = None):
+    settings = settings or LLMSettings()
     if settings.llm_provider.lower() == "ollama":
         return OllamaChat(settings.ollama_host, settings.ollama_chat_model)
     return OpenAIChat(settings.openai_api_key, settings.openai_model)

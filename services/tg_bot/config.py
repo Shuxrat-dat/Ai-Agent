@@ -19,14 +19,7 @@ class Settings(BaseSettings):
     # Comma-separated Telegram user ids. Empty = deny everyone (bot only echoes ids).
     tg_allowed_user_ids: str = ""
 
-    # "openai" (основной, ADR-0002) или "ollama" (локальный резерв, пока нет API-кредитов)
-    llm_provider: str = "openai"
-
-    openai_api_key: str = ""
-    openai_model: str = "gpt-5.4-mini"
-
-    ollama_host: str = "http://127.0.0.1:11434"
-    ollama_chat_model: str = "qwen3:8b"
+    # Настройки LLM-провайдера живут в services.common.llm.LLMSettings
 
     rag_top_k: int = 6
     # How many last (user, assistant) exchanges to keep per chat

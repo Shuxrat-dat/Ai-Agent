@@ -56,7 +56,7 @@ def test_sources_footer_unique_and_capped():
 
 
 def test_think_block_stripped():
-    from services.tg_bot.llm import _THINK_RE
+    from services.common.llm import _THINK_RE
 
     raw = "<think>внутренние рассуждения</think>\nОтвет по делу."
     assert _THINK_RE.sub("", raw).strip() == "Ответ по делу."

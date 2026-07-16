@@ -8,7 +8,7 @@ import logging
 from services.kb.embedder import EmbeddingError
 from services.kb.search import SearchService
 
-from .llm import LLMError
+from services.common.llm import LLMError
 
 logger = logging.getLogger(__name__)
 
