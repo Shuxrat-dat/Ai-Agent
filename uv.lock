@@ -377,6 +377,17 @@ wheels = [
 ]
 
 [[package]]
+name = "metatrader5"
+version = "5.0.5735"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d9/db/42dc3437c7371492262b0642c64c7b5f67c396bbcb8101ccf182981b67b3/metatrader5-5.0.5735-cp312-cp312-win_amd64.whl", hash = "sha256:f6e8584e48f2c3f5de818f17ee65f0f5adfa1e4af29cd5f4bf3f72b91ff06e10", size = 48062, upload-time = "2026-04-04T16:44:09.905Z" },
+]
+
+[[package]]
 name = "multidict"
 version = "6.7.1"
 source = { registry = "https://pypi.org/simple" }
@@ -721,6 +732,7 @@ dependencies = [
     { name = "aiogram" },
     { name = "fastapi" },
     { name = "lancedb" },
+    { name = "metatrader5" },
     { name = "ollama" },
     { name = "openai" },
     { name = "pyarrow" },
@@ -742,6 +754,7 @@ requires-dist = [
     { name = "aiogram", specifier = ">=3.15" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "lancedb", specifier = ">=0.15" },
+    { name = "metatrader5", specifier = ">=5.0.5735" },
     { name = "ollama", specifier = ">=0.4" },
     { name = "openai", specifier = ">=1.60" },
     { name = "pyarrow", specifier = ">=17" },
