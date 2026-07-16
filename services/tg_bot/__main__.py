@@ -67,6 +67,15 @@ def main() -> None:
         return format_stats(compute_stats(trades), days)
 
     from services.common.stt import Transcriber
+    from services.control.adapters.mt5_drawing_adapter import MT5DrawingAdapter
+    from services.control.operator import ControlOperator
+    from services.control.safety import ControlPolicy
+
+    operator = ControlOperator(
+        MT5DrawingAdapter(),
+        ControlPolicy(),  # prop_account_mode=True по умолчанию — сделки заблокированы
+        log_dir=kb_settings.data_dir / "control-log",
+    )
 
     app = BotApp(
         settings, answerer, store,
@@ -74,6 +83,7 @@ def main() -> None:
         journal=journal,
         transcriber=Transcriber("small"),  # грузится лениво при первом голосовом
         voice_dir=kb_settings.data_dir / "voice",
+        operator=operator,
     )
     asyncio.run(app.run())
 

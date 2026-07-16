@@ -40,6 +40,7 @@ class BotApp:
         journal=None,  # callable(days) -> str; None = /trades отключён
         transcriber=None,  # Transcriber; None = голосовые не принимаются
         voice_dir=None,  # Path для временных аудиофайлов
+        operator=None,  # ControlOperator; None = команды управления графиком отключены
     ):
         self.settings = settings
         self.answerer = answerer
@@ -48,6 +49,8 @@ class BotApp:
         self.journal = journal
         self.transcriber = transcriber
         self.voice_dir = voice_dir
+        self.operator = operator
+        self._pending_command: dict[int, object] = {}
         self.allowed = settings.allowed_ids()
         # chat_id -> rolling window of {"role","content"} messages
         maxlen = 2 * settings.history_turns
@@ -167,6 +170,33 @@ class BotApp:
             await self._respond(message, question, reply_voice=False)
 
     async def _respond(self, message: Message, question: str, reply_voice: bool) -> None:
+        # 1. Подтверждение ожидающей команды управления
+        pending = self._pending_command.get(message.chat.id)
+        if pending is not None and self.operator is not None:
+            if re.fullmatch(r"\s*(да|yes|подтверждаю|ок|давай)\s*[.!]*", question.lower()):
+                self._pending_command.pop(message.chat.id, None)
+                reply = await asyncio.to_thread(self.operator.confirm, pending)
+                await self._send(message, reply.text, reply_voice)
+                return
+            if re.fullmatch(r"\s*(нет|no|отмена|отставить)\s*[.!]*", question.lower()):
+                self._pending_command.pop(message.chat.id, None)
+                await message.answer("Отменено.")
+                return
+
+        # 2. Команда управления графиком (перехват до RAG)
+        if self.operator is not None:
+            try:
+                reply = await asyncio.to_thread(self.operator.handle, question)
+            except Exception:  # noqa: BLE001 — сбой оператора не должен ломать чат
+                logger.exception("Control operator failed")
+                reply = None
+            if reply is not None and reply.is_command:
+                if reply.pending is not None:
+                    self._pending_command[message.chat.id] = reply.pending
+                await self._send(message, reply.text, reply_voice)
+                return
+
+        # 3. Обычный вопрос к базе знаний
         await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
         history = list(self._history[message.chat.id])
         try:
@@ -181,14 +211,16 @@ class BotApp:
 
         self._history[message.chat.id].append({"role": "user", "content": question})
         self._history[message.chat.id].append({"role": "assistant", "content": reply})
-        for part in split_for_telegram(reply):
-            await message.answer(part)
+        await self._send(message, reply, reply_voice)
 
+    async def _send(self, message: Message, text: str, reply_voice: bool) -> None:
+        for part in split_for_telegram(text):
+            await message.answer(part)
         if reply_voice and self.voice_dir is not None:
             try:
                 from services.common.tts import synthesize_async
 
-                speech = reply.split("📚")[0].strip()[:800]  # пути заметок не озвучиваем
+                speech = text.split("📚")[0].strip()[:800]  # пути заметок не озвучиваем
                 audio_out = await synthesize_async(
                     speech, self.voice_dir / f"out-{message.chat.id}.mp3"
                 )
