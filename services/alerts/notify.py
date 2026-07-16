@@ -26,6 +26,20 @@ class TelegramNotifier:
             logger.warning("sendMessage failed: %s", exc)
             return False
 
+    def send_audio(self, audio_path: Path, title: str = "Алерт") -> bool:
+        try:
+            with audio_path.open("rb") as f:
+                response = httpx.post(
+                    f"{self._base}/sendAudio",
+                    data={"chat_id": self._chat_id, "title": title},
+                    files={"audio": (audio_path.name, f, "audio/mpeg")},
+                    timeout=40,
+                )
+            return bool(response.json().get("ok"))
+        except Exception as exc:
+            logger.warning("sendAudio failed: %s", exc)
+            return False
+
     def send_photo(self, photo_path: Path, caption: str) -> bool:
         try:
             with photo_path.open("rb") as f:

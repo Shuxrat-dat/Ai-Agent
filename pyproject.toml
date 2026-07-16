@@ -18,6 +18,8 @@ dependencies = [
     "openai>=1.60",
     "metatrader5>=5.0.5735",
     "matplotlib>=3.11.0",
+    "faster-whisper>=1.2.1",
+    "edge-tts>=7.2.8",
 ]
 
 [dependency-groups]

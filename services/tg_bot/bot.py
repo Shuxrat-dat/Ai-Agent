@@ -22,8 +22,8 @@ DENIED_TEXT = (
 )
 GREETING = (
     "Привет! Я Brain — ассистент по твоей торговой базе знаний (GERCHIK BRAIN).\n\n"
-    "Спрашивай обычным текстом: «какие у меня правила отбора уровней?», "
-    "«что записано про тильт?», «чек-лист перед входом».\n\n"
+    "Спрашивай текстом или голосовым сообщением: «какие у меня правила отбора уровней?», "
+    "«что записано про тильт?», «чек-лист перед входом». На голос отвечу голосом.\n\n"
     "Команды: /analyze [символ] — анализ рынка по твоей методологии, "
     "/trades [дней] — статистика и дисциплина по реальным сделкам, "
     "/reset — забыть контекст диалога, /stats — размер базы."
@@ -38,12 +38,16 @@ class BotApp:
         store: KBStore,
         analyzer=None,  # callable(symbol) -> (text, chart_path|None); None = /analyze отключён
         journal=None,  # callable(days) -> str; None = /trades отключён
+        transcriber=None,  # Transcriber; None = голосовые не принимаются
+        voice_dir=None,  # Path для временных аудиофайлов
     ):
         self.settings = settings
         self.answerer = answerer
         self.store = store
         self.analyzer = analyzer
         self.journal = journal
+        self.transcriber = transcriber
+        self.voice_dir = voice_dir
         self.allowed = settings.allowed_ids()
         # chat_id -> rolling window of {"role","content"} messages
         maxlen = 2 * settings.history_turns
@@ -128,6 +132,30 @@ class BotApp:
             for part in split_for_telegram(summary):
                 await message.answer(part)
 
+        @dp.message(F.voice)
+        async def on_voice(message: Message) -> None:
+            if not self._is_allowed(message):
+                await self._deny(message)
+                return
+            if self.transcriber is None or self.voice_dir is None:
+                await message.answer("Голосовые сообщения не поддерживаются в этой сборке.")
+                return
+            await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+            audio_in = self.voice_dir / f"in-{message.chat.id}.ogg"
+            audio_in.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                await message.bot.download(message.voice, destination=str(audio_in))
+                question = await asyncio.to_thread(self.transcriber.transcribe, audio_in)
+            except Exception:  # noqa: BLE001
+                logger.exception("Voice transcription failed")
+                await message.answer("⚠️ Не смог распознать голосовое — попробуйте ещё раз.")
+                return
+            if not question:
+                await message.answer("Не расслышал — в сообщении нет речи.")
+                return
+            await message.answer(f"🎙 Услышал: «{question}»")
+            await self._respond(message, question, reply_voice=True)
+
         @dp.message(F.text)
         async def on_question(message: Message) -> None:
             if not self._is_allowed(message):
@@ -136,23 +164,37 @@ class BotApp:
             question = (message.text or "").strip()
             if not question:
                 return
+            await self._respond(message, question, reply_voice=False)
 
-            await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
-            history = list(self._history[message.chat.id])
+    async def _respond(self, message: Message, question: str, reply_voice: bool) -> None:
+        await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+        history = list(self._history[message.chat.id])
+        try:
+            reply = await asyncio.to_thread(self.answerer.answer, question, history)
+        except RagError as exc:
+            await message.answer(f"⚠️ {exc}")
+            return
+        except Exception:  # noqa: BLE001 — бот не должен умирать от одного вопроса
+            logger.exception("Unexpected error answering question")
+            await message.answer("⚠️ Внутренняя ошибка — детали в логе процесса.")
+            return
+
+        self._history[message.chat.id].append({"role": "user", "content": question})
+        self._history[message.chat.id].append({"role": "assistant", "content": reply})
+        for part in split_for_telegram(reply):
+            await message.answer(part)
+
+        if reply_voice and self.voice_dir is not None:
             try:
-                reply = await asyncio.to_thread(self.answerer.answer, question, history)
-            except RagError as exc:
-                await message.answer(f"⚠️ {exc}")
-                return
-            except Exception:  # noqa: BLE001 — бот не должен умирать от одного вопроса
-                logger.exception("Unexpected error answering question")
-                await message.answer("⚠️ Внутренняя ошибка — детали в логе процесса.")
-                return
+                from services.common.tts import synthesize_async
 
-            self._history[message.chat.id].append({"role": "user", "content": question})
-            self._history[message.chat.id].append({"role": "assistant", "content": reply})
-            for part in split_for_telegram(reply):
-                await message.answer(part)
+                speech = reply.split("📚")[0].strip()[:800]  # пути заметок не озвучиваем
+                audio_out = await synthesize_async(
+                    speech, self.voice_dir / f"out-{message.chat.id}.mp3"
+                )
+                await message.answer_audio(FSInputFile(audio_out), title="Голосовой ответ")
+            except Exception:  # noqa: BLE001 — голос — бонус, не критический путь
+                logger.exception("TTS reply failed")
 
     async def run(self) -> None:
         bot = Bot(token=self.settings.tg_bot_token)

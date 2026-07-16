@@ -94,6 +94,17 @@ def run_cycle(settings, notifier: TelegramNotifier, state: dict) -> int:
                         state["sent"][event.key] = now.isoformat(timespec="seconds")
                         sent_count += 1
                         logger.info("алерт: %s", caption)
+                        if settings.voice:
+                            try:
+                                from services.common.tts import synthesize
+
+                                audio = synthesize(
+                                    caption.replace("⚠️", "Внимание!"),
+                                    settings.data_dir / "voice" / "alert.mp3",
+                                )
+                                notifier.send_audio(audio, title=f"Алерт {symbol}")
+                            except Exception:  # голос — бонус
+                                logger.exception("alert TTS failed")
     except MT5Error as exc:
         logger.warning("MT5 недоступен: %s", exc)
 

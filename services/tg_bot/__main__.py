@@ -66,7 +66,15 @@ def main() -> None:
             trades = build_trades(client.deals(days))
         return format_stats(compute_stats(trades), days)
 
-    app = BotApp(settings, answerer, store, analyzer=analyzer, journal=journal)
+    from services.common.stt import Transcriber
+
+    app = BotApp(
+        settings, answerer, store,
+        analyzer=analyzer,
+        journal=journal,
+        transcriber=Transcriber("small"),  # грузится лениво при первом голосовом
+        voice_dir=kb_settings.data_dir / "voice",
+    )
     asyncio.run(app.run())
 
 

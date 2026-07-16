@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     min_level_strength: float = 0.3
     # тик старше этого — рынок закрыт, алерты не шлём
     stale_tick_minutes: int = 10
+    # озвучивать алерты голосовым сообщением вслед за графиком
+    voice: bool = True
 
     data_dir: Path = PROJECT_ROOT / "data"
 
