@@ -39,7 +39,7 @@ def test_wants_vision():
 
 
 def test_wants_analysis():
-    from services.control.voice_operator import wants_analysis
+    from services.control.brain import wants_analysis
 
     assert wants_analysis("проанализируй золото") == "XAUUSD"
     assert wants_analysis("сделай анализ EURUSD") == "EURUSD"

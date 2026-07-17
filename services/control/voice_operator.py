@@ -41,21 +41,7 @@ MAX_UTTERANCE_FRAMES = 80  # ~8 с максимум
 ENERGY_THRESHOLD = float(os.getenv("JARVIS_ENERGY", "0.010"))
 FOLLOWUP_SECONDS = float(os.getenv("JARVIS_FOLLOWUP", "8"))
 
-_ANALYSIS_RE = re.compile(r"проанализ|анализ|что по рынку|что происходит|обстановк")
-
-
-def wants_analysis(command: str) -> str | None:
-    """Команда живого анализа? Возвращает символ (default XAUUSD) или None."""
-    low = command.lower()
-    if not _ANALYSIS_RE.search(low):
-        return None
-    for word, symbol in SYMBOL_ALIASES.items():
-        if word in low:
-            return symbol
-    m = re.search(r"\b([a-z]{3,6}\d{0,3})\b", low)
-    if m and m.group(1).upper() not in ("H1", "H4", "D1", "M15"):
-        return m.group(1).upper()
-    return "XAUUSD"
+from .brain import wants_analysis  # единый детектор (переиспользуется окном и голосом)
 
 
 class VoiceAssistant:
