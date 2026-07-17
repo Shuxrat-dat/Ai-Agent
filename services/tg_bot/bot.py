@@ -25,8 +25,11 @@ GREETING = (
     "Спрашивай текстом или голосовым сообщением: «какие у меня правила отбора уровней?», "
     "«что записано про тильт?», «чек-лист перед входом». На голос отвечу голосом.\n\n"
     "Команды: /analyze [символ] — анализ рынка по твоей методологии, "
+    "/see — скриншот графика с описанием, "
     "/trades [дней] — статистика и дисциплина по реальным сделкам, "
-    "/reset — забыть контекст диалога, /stats — размер базы."
+    "/reset — забыть контекст диалога, /stats — размер базы.\n\n"
+    "Управление графиком — обычной фразой: «нарисуй уровень на 4000», "
+    "«отметь order block», «переключи на H1», «удали все рисунки»."
 )
 
 
@@ -133,6 +136,35 @@ class BotApp:
                 await message.answer(f"⚠️ Журнал не удался: {exc}")
                 return
             for part in split_for_telegram(summary):
+                await message.answer(part)
+
+        @dp.message(Command("see"))
+        async def on_see(message: Message) -> None:
+            if not self._is_allowed(message):
+                await self._deny(message)
+                return
+            if self.operator is None:
+                await message.answer("Зрение недоступно в этой сборке.")
+                return
+            await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+
+            def look() -> tuple[str, str]:
+                from services.control.vision import build_facts_line, capture_chart, describe_chart
+                from services.kb.config import get_settings as kb_get
+
+                shot = capture_chart(
+                    self.operator.adapter.bridge, kb_get().data_dir / "screenshots"
+                )
+                return str(shot), describe_chart(shot, build_facts_line())
+
+            try:
+                shot_path, description = await asyncio.to_thread(look)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("Vision failed")
+                await message.answer(f"⚠️ Не получилось посмотреть на график: {exc}")
+                return
+            await message.answer_photo(FSInputFile(shot_path), caption="Скриншот терминала")
+            for part in split_for_telegram(description):
                 await message.answer(part)
 
         @dp.message(F.voice)

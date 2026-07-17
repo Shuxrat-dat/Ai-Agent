@@ -28,6 +28,16 @@ def test_wake_in_middle_is_not_triggered():
     assert extract_command("я вчера смотрел фильм про джарвиса") is None
 
 
+def test_wants_vision():
+    from services.control.vision import wants_vision
+
+    assert wants_vision("что видишь на графике")
+    assert wants_vision("посмотри на график и скажи")
+    assert wants_vision("опиши график")
+    assert not wants_vision("нарисуй уровень на 4000")
+    assert not wants_vision("проанализируй золото")
+
+
 def test_wants_analysis():
     from services.control.voice_operator import wants_analysis
 

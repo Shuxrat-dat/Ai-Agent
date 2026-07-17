@@ -46,6 +46,10 @@ class MT5DrawingAdapter(MT5Adapter):
         super().__init__(terminal_path)
         self._bridge = bridge or MT5Bridge()
 
+    @property
+    def bridge(self) -> MT5Bridge:
+        return self._bridge
+
     def _call(self, op: str, params: dict, human: str) -> ActionResult:
         try:
             data = self._bridge.request(op, params)

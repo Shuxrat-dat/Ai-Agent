@@ -157,19 +157,26 @@ class VoiceAssistant:
             self._followup_until = time.time() + FOLLOWUP_SECONDS
             return
 
-        # 3. живой анализ рынка
+        # 3. зрение: «что видишь на графике?»
+        from .vision import wants_vision
+
+        if wants_vision(command):
+            self._run_vision()
+            return
+
+        # 4. живой анализ рынка
         symbol = wants_analysis(command)
         if symbol is not None:
             self._run_analysis(symbol)
             return
 
-        # 4. команда графика
+        # 5. команда графика
         reply = self._operator.handle(command)
         if reply.is_command:
             self._after_command(reply)
             return
 
-        # 5. вопрос к базе знаний
+        # 6. вопрос к базе знаний
         try:
             answer = self._answerer.answer(command)
             self.say(answer.split("📚")[0])
@@ -195,6 +202,18 @@ class VoiceAssistant:
             self._pending = reply.pending
         self.say(reply.text)
         self._followup_until = time.time() + FOLLOWUP_SECONDS
+
+    def _run_vision(self) -> None:
+        self.say("Смотрю на график.")
+        try:
+            from .vision import build_facts_line, capture_chart, describe_chart
+
+            shot = capture_chart(self._operator.adapter.bridge, self._data_dir / "screenshots")
+            description = describe_chart(shot, build_facts_line())
+            self.say(description)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("vision failed")
+            self.say(f"Не получилось посмотреть: {exc}")
 
     def _run_analysis(self, symbol: str) -> None:
         self.say(f"Секунду, считаю {symbol}.")
