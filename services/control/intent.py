@@ -35,9 +35,19 @@ def _num(raw: str) -> float:
     return float(raw.replace(" ", "").replace(" ", "").replace(",", "."))
 
 
+def _normalize_numbers(t: str) -> str:
+    """Числительные словами → цифры: «4 тысячи» → «4000», «4.5 тысячи» → «4500».
+    Голосовой ввод часто даёт «на 4 тысячи» вместо «4000»."""
+    def repl(m):
+        value = float(m.group(1).replace(" ", "").replace(",", "."))
+        return str(int(round(value * 1000)))
+
+    return re.sub(rf"{_NUM}\s*тысяч\w*", repl, t)
+
+
 def parse(text: str, llm_parser=None) -> Command | None:
     """Текст → Command или None (не команда — тогда это обычный вопрос к RAG)."""
-    t = text.strip().lower()
+    t = _normalize_numbers(text.strip().lower())
 
     # --- удаление / очистка ---
     if re.search(r"удал|убер|очист|сотр", t):

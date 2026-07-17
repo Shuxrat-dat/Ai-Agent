@@ -9,7 +9,8 @@ $wrapper = Join-Path $root "scripts\run-service.ps1"
 $services = @(
     @{ Name = "TradingAgent-Bot";     Module = "services.tg_bot";       Log = "bot" },
     @{ Name = "TradingAgent-KBWatch"; Module = "services.kb.cli watch"; Log = "kb-watch" },
-    @{ Name = "TradingAgent-Alerts";  Module = "services.alerts";       Log = "alerts" }
+    @{ Name = "TradingAgent-Alerts";  Module = "services.alerts";       Log = "alerts" },
+    @{ Name = "TradingAgent-Jarvis";  Module = "services.control.voice_operator"; Log = "jarvis" }
 )
 
 foreach ($svc in $services) {

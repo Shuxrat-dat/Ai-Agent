@@ -55,6 +55,19 @@ schtasks /run /tn TradingAgent-KBWatch
 Удалить: `schtasks /delete /tn TradingAgent-Bot /f` (и `TradingAgent-KBWatch`).
 Для `/analyze` терминал MT5 должен быть запущен и авторизован; Ollama стартует с Windows сама.
 
+## Голосовой оператор «Джарвис» (всегда на ПК)
+
+Слушает микрофон, реагирует на «Джарвис …», выполняет команды графика и отвечает голосом.
+Сначала проверьте вручную, потом добавляйте в автозапуск:
+
+```bash
+uv run python -m services.control.voice_operator
+# скажите: «Джарвис, нарисуй уровень на 4000»
+```
+
+Автозапуск: `install-autostart.ps1` регистрирует задачу `TradingAgent-Jarvis`
+(потребует включённый терминал MT5 с советником PlatformBridge для рисования).
+
 ## Структура
 
 ```

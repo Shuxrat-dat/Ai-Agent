@@ -59,6 +59,11 @@ def test_fib():
     assert c.object_type == "fib" and c.price == 4200.0 and c.price2 == 4100.0
 
 
+def test_thousands_word_number():
+    assert parse("нарисуй уровень на 4 тысячи").price == 4000.0
+    assert parse("проведи линию на 4.5 тысячи").price == 4500.0
+
+
 def test_non_command_returns_none():
     assert parse("какие у меня правила риск-менеджмента?") is None
     assert parse("что такое зеркальный уровень") is None
