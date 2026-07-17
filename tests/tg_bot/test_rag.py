@@ -66,3 +66,9 @@ def test_allowed_ids_parsing():
     s = Settings(tg_allowed_user_ids=" 123, 456 ;789,,abc ")
     assert s.allowed_ids() == frozenset({123, 456, 789})
     assert Settings(tg_allowed_user_ids="").allowed_ids() == frozenset()
+
+
+def test_allowed_ids_order_preserved_for_owner():
+    # владелец — первый в .env, даже если его ID численно больше (ему идут алерты)
+    s = Settings(tg_allowed_user_ids="7963312893,540284031")
+    assert s.allowed_ids_ordered() == [7963312893, 540284031]

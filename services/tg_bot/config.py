@@ -25,13 +25,17 @@ class Settings(BaseSettings):
     # How many last (user, assistant) exchanges to keep per chat
     history_turns: int = 6
 
-    def allowed_ids(self) -> frozenset[int]:
-        ids = set()
+    def allowed_ids_ordered(self) -> list[int]:
+        """ID в порядке из .env: первый — владелец (ему идут алерты)."""
+        ids: list[int] = []
         for part in self.tg_allowed_user_ids.replace(";", ",").split(","):
             part = part.strip()
-            if part.isdigit():
-                ids.add(int(part))
-        return frozenset(ids)
+            if part.isdigit() and int(part) not in ids:
+                ids.append(int(part))
+        return ids
+
+    def allowed_ids(self) -> frozenset[int]:
+        return frozenset(self.allowed_ids_ordered())
 
 
 def get_settings() -> Settings:

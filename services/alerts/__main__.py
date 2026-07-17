@@ -118,7 +118,7 @@ def main() -> None:
     )
     settings = get_settings()
     tg = tg_settings()
-    allowed = sorted(tg.allowed_ids())
+    allowed = tg.allowed_ids_ordered()  # первый в списке = владелец
     if not tg.tg_bot_token or not allowed:
         sys.exit("Нужны TG_BOT_TOKEN и TG_ALLOWED_USER_IDS в .env")
     notifier = TelegramNotifier(tg.tg_bot_token, allowed[0])

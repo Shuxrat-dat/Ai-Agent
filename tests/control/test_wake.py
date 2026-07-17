@@ -26,3 +26,14 @@ def test_no_wake_returns_none():
 def test_wake_in_middle_is_not_triggered():
     # активатор должен быть в начале, иначе ложные срабатывания
     assert extract_command("я вчера смотрел фильм про джарвиса") is None
+
+
+def test_wants_analysis():
+    from services.control.voice_operator import wants_analysis
+
+    assert wants_analysis("проанализируй золото") == "XAUUSD"
+    assert wants_analysis("сделай анализ EURUSD") == "EURUSD"
+    assert wants_analysis("что по рынку") == "XAUUSD"
+    assert wants_analysis("что происходит с наздаком") == "NDX100"
+    assert wants_analysis("нарисуй уровень на 4000") is None
+    assert wants_analysis("какие правила риска") is None
