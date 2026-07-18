@@ -111,6 +111,23 @@ class BotApp:
             symbol = parts[1].strip().upper() if len(parts) > 1 else "XAUUSD"
             await self._do_analyze(message, symbol)
 
+        @dp.message(Command("health"))
+        async def on_health(message: Message) -> None:
+            if not self._is_allowed(message):
+                await self._deny(message)
+                return
+            await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+
+            def check() -> str:
+                from services.health.checks import run_all
+                from services.health.report import format_health
+
+                return format_health(run_all())
+
+            summary = await asyncio.to_thread(check)
+            for part in split_for_telegram(summary):
+                await message.answer(part)
+
         @dp.message(Command("trades"))
         async def on_trades(message: Message) -> None:
             if not self._is_allowed(message):
