@@ -33,7 +33,8 @@ GREETING = (
     "/reset — забыть контекст диалога, /stats — размер базы.\n\n"
     "Управление графиком — обычной фразой: «нарисуй уровень на 4000», "
     "«отметь order block», «переключи на H1», «удали все рисунки».\n\n"
-    "Анализ и зрение тоже фразой: «проанализируй золото», «что видишь на графике»."
+    "Анализ и зрение тоже фразой: «проанализируй золото», «что видишь на графике».\n\n"
+    "Проверить, всё ли живо: /health. Помощь: /help."
 )
 
 
@@ -78,6 +79,13 @@ class BotApp:
 
         @dp.message(CommandStart())
         async def on_start(message: Message) -> None:
+            if not self._is_allowed(message):
+                await self._deny(message)
+                return
+            await message.answer(GREETING)
+
+        @dp.message(Command("help"))
+        async def on_help(message: Message) -> None:
             if not self._is_allowed(message):
                 await self._deny(message)
                 return
