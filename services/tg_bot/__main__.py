@@ -67,15 +67,11 @@ def main() -> None:
         return format_stats(compute_stats(trades), days)
 
     from services.common.stt import Transcriber
-    from services.control.adapters.mt5_drawing_adapter import MT5DrawingAdapter
-    from services.control.operator import ControlOperator
-    from services.control.safety import ControlPolicy
+    from services.control.config import build_operator
 
-    operator = ControlOperator(
-        MT5DrawingAdapter(),
-        ControlPolicy(),  # prop_account_mode=True по умолчанию — сделки заблокированы
-        log_dir=kb_settings.data_dir / "control-log",
-    )
+    # Адаптер и политика — из настроек CONTROL_*: по умолчанию только рисование,
+    # исполнение сделок выключено (enable_trading=False, prop_account_mode=True).
+    operator = build_operator(kb_settings.data_dir / "control-log")
 
     app = BotApp(
         settings, answerer, store,

@@ -6,7 +6,7 @@
 
 import re
 
-from .commands import ChartCommand, Command, DrawCommand, ObjectCommand
+from .commands import ChartCommand, Command, DrawCommand, ObjectCommand, TradeCommand
 
 _NUM = r"(\d[\d  ]*(?:[.,]\d+)?)"
 
@@ -58,6 +58,18 @@ def parse(text: str, llm_parser=None) -> Command | None:
             return ObjectCommand(action="set_color", target="last", color=color)
     if re.search(r"продли|удлини|растяни", t):
         return ObjectCommand(action="extend", target="last")
+
+    # --- торговые команды (исполнение за гейтами: демо-счёт + подтверждение) ---
+    if re.search(r"\bкупи\b|\bпокупай\b", t):
+        return _trade("market_buy", t)
+    if re.search(r"\bпродай\b|\bпродавай\b", t):
+        return _trade("market_sell", t)
+    if re.search(r"\bзакрой\b|\bзакрыть\b", t):
+        if re.search(r"\bвсе\b|всё|всех", t):
+            return TradeCommand(action="close_all")
+        if re.search(r"половин", t):
+            return TradeCommand(action="close_half", symbol=_symbol_in(t))
+        return TradeCommand(action="close", symbol=_symbol_in(t))
 
     # --- удаление / очистка ---
     if re.search(r"удал|убер|очист|сотр", t):
@@ -165,3 +177,19 @@ def _match_color(t: str) -> str | None:
         if word in t:
             return color
     return None
+
+
+def _symbol_in(t: str) -> str | None:
+    for word, symbol in SYMBOL_ALIASES.items():
+        if word in t:
+            return symbol
+    m = re.search(r"\b([a-z]{6}|xauusd|eurusd|gbpusd|btcusd)\b", t)
+    return m.group(1).upper() if m else None
+
+
+def _trade(side: str, t: str) -> TradeCommand:
+    risk = None
+    m = re.search(r"риск\w*\s*(\d+(?:[.,]\d+)?)", t)
+    if m:
+        risk = float(m.group(1).replace(",", "."))
+    return TradeCommand(action=side, symbol=_symbol_in(t), risk_pct=risk)

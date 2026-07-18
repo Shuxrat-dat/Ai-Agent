@@ -142,14 +142,10 @@ def build_brain() -> AgentBrain:
     from services.kb.factory import build_search_service
     from services.tg_bot.rag import RagAnswerer
 
-    from .adapters.mt5_drawing_adapter import MT5DrawingAdapter
-    from .operator import ControlOperator
-    from .safety import ControlPolicy
+    from .config import build_operator
 
     kb_settings, _, search = build_search_service()
     llm = build_llm()
     answerer = RagAnswerer(search, llm, top_k=5)
-    operator = ControlOperator(
-        MT5DrawingAdapter(), ControlPolicy(), log_dir=kb_settings.data_dir / "control-log"
-    )
+    operator = build_operator(kb_settings.data_dir / "control-log")
     return AgentBrain(operator, answerer, search, llm, kb_settings.data_dir)
