@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 from collections import defaultdict, deque
 
 from aiogram import Bot, Dispatcher, F
@@ -9,6 +10,8 @@ from aiogram.enums import ChatAction
 from aiogram.filters import Command, CommandStart
 from aiogram.types import FSInputFile, Message
 
+from services.control.brain import wants_analysis
+from services.control.vision import wants_vision
 from services.kb.store import KBStore
 
 from .config import Settings
@@ -29,7 +32,8 @@ GREETING = (
     "/trades [дней] — статистика и дисциплина по реальным сделкам, "
     "/reset — забыть контекст диалога, /stats — размер базы.\n\n"
     "Управление графиком — обычной фразой: «нарисуй уровень на 4000», "
-    "«отметь order block», «переключи на H1», «удали все рисунки»."
+    "«отметь order block», «переключи на H1», «удали все рисунки».\n\n"
+    "Анализ и зрение тоже фразой: «проанализируй золото», «что видишь на графике»."
 )
 
 
@@ -105,18 +109,7 @@ class BotApp:
                 return
             parts = (message.text or "").split(maxsplit=1)
             symbol = parts[1].strip().upper() if len(parts) > 1 else "XAUUSD"
-            await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
-            try:
-                report_text, chart_path = await asyncio.to_thread(self.analyzer, symbol)
-            except Exception as exc:  # noqa: BLE001 — ошибка одного анализа не роняет бота
-                logger.exception("Analyze failed")
-                await message.answer(f"⚠️ Анализ не удался: {exc}")
-                return
-            if chart_path:
-                caption = report_text.splitlines()[0] if report_text else symbol
-                await message.answer_photo(FSInputFile(chart_path), caption=caption)
-            for part in split_for_telegram(report_text):
-                await message.answer(part)
+            await self._do_analyze(message, symbol)
 
         @dp.message(Command("trades"))
         async def on_trades(message: Message) -> None:
@@ -146,26 +139,7 @@ class BotApp:
             if self.operator is None:
                 await message.answer("Зрение недоступно в этой сборке.")
                 return
-            await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
-
-            def look() -> tuple[str, str]:
-                from services.control.vision import build_facts_line, capture_chart, describe_chart
-                from services.kb.config import get_settings as kb_get
-
-                shot = capture_chart(
-                    self.operator.adapter.bridge, kb_get().data_dir / "screenshots"
-                )
-                return str(shot), describe_chart(shot, build_facts_line())
-
-            try:
-                shot_path, description = await asyncio.to_thread(look)
-            except Exception as exc:  # noqa: BLE001
-                logger.exception("Vision failed")
-                await message.answer(f"⚠️ Не получилось посмотреть на график: {exc}")
-                return
-            await message.answer_photo(FSInputFile(shot_path), caption="Скриншот терминала")
-            for part in split_for_telegram(description):
-                await message.answer(part)
+            await self._do_see(message)
 
         @dp.message(F.voice)
         async def on_voice(message: Message) -> None:
@@ -228,7 +202,19 @@ class BotApp:
                 await self._send(message, reply.text, reply_voice)
                 return
 
-        # 3. Обычный вопрос к базе знаний
+        # 3. Зрение свободным текстом: «что видишь на графике»
+        if self.operator is not None and wants_vision(question):
+            await self._do_see(message)
+            return
+
+        # 4. Анализ свободным текстом: «проанализируй золото», «что по рынку»
+        if self.analyzer is not None:
+            symbol = wants_analysis(question)
+            if symbol is not None:
+                await self._do_analyze(message, symbol)
+                return
+
+        # 5. Обычный вопрос к базе знаний
         await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
         history = list(self._history[message.chat.id])
         try:
@@ -244,6 +230,43 @@ class BotApp:
         self._history[message.chat.id].append({"role": "user", "content": question})
         self._history[message.chat.id].append({"role": "assistant", "content": reply})
         await self._send(message, reply, reply_voice)
+
+    async def _do_analyze(self, message: Message, symbol: str) -> None:
+        if self.analyzer is None:
+            await message.answer("Анализ рынка недоступен в этой сборке.")
+            return
+        await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+        try:
+            report_text, chart_path = await asyncio.to_thread(self.analyzer, symbol)
+        except Exception as exc:  # noqa: BLE001 — ошибка одного анализа не роняет бота
+            logger.exception("Analyze failed")
+            await message.answer(f"⚠️ Анализ не удался: {exc}")
+            return
+        if chart_path:
+            caption = report_text.splitlines()[0] if report_text else symbol
+            await message.answer_photo(FSInputFile(chart_path), caption=caption)
+        for part in split_for_telegram(report_text):
+            await message.answer(part)
+
+    async def _do_see(self, message: Message) -> None:
+        await message.bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+
+        def look() -> tuple[str, str]:
+            from services.control.vision import build_facts_line, capture_chart, describe_chart
+            from services.kb.config import get_settings as kb_get
+
+            shot = capture_chart(self.operator.adapter.bridge, kb_get().data_dir / "screenshots")
+            return str(shot), describe_chart(shot, build_facts_line())
+
+        try:
+            shot_path, description = await asyncio.to_thread(look)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Vision failed")
+            await message.answer(f"⚠️ Не получилось посмотреть на график: {exc}")
+            return
+        await message.answer_photo(FSInputFile(shot_path), caption="Скриншот терминала")
+        for part in split_for_telegram(description):
+            await message.answer(part)
 
     async def _send(self, message: Message, text: str, reply_voice: bool) -> None:
         for part in split_for_telegram(text):
