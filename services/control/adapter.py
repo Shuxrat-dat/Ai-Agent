@@ -97,6 +97,9 @@ class PlatformAdapter:
     def move_object(self, target: str, params: dict) -> ActionResult:
         return ActionResult.unsupported(Capability.OBJECT_MOVE, self.platform)
 
+    def style_object(self, action: str, params: dict) -> ActionResult:
+        return ActionResult.unsupported(Capability.OBJECT_STYLE, self.platform)
+
     def delete_objects(self, params: dict) -> ActionResult:
         return ActionResult.unsupported(Capability.OBJECT_DELETE, self.platform)
 

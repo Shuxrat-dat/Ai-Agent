@@ -86,6 +86,22 @@ def test_drawing_adapter_declares_and_executes(tmp_path):
         ea.stop()
 
 
+def test_object_manipulation_routes_to_bridge_ops(tmp_path):
+    from services.control.commands import ObjectCommand
+    from services.control.safety import ControlPolicy
+
+    ea = FakeEA(tmp_path)
+    ea.start()
+    try:
+        adapter = MT5DrawingAdapter(terminal_path="", bridge=MT5Bridge(common_files_dir=tmp_path, timeout=3.0))
+        router = Router(adapter, ControlPolicy())
+        assert router.route(ObjectCommand(action="set_color", target="last", color="clrRed")).result.ok
+        assert router.route(ObjectCommand(action="extend", target="last")).result.ok
+        assert router.route(ObjectCommand(action="delete", target="last")).result.ok
+    finally:
+        ea.stop()
+
+
 def test_zone_composes_rectangle(tmp_path):
     ea = FakeEA(tmp_path)
     ea.start()

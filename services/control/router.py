@@ -63,7 +63,7 @@ def required_capability(command: Command) -> Capability:
             return Capability.OBJECT_LIST
         if command.action in ("move",):
             return Capability.OBJECT_MOVE
-        if command.action in ("set_color", "rename", "hide", "show", "lock", "unlock"):
+        if command.action in ("set_color", "extend", "rename", "hide", "show", "lock", "unlock"):
             return Capability.OBJECT_STYLE
         return Capability.OBJECT_DELETE
     if isinstance(command, TradeCommand):
@@ -147,6 +147,8 @@ class Router:
                 return self.adapter.list_objects()
             if command.action == "move":
                 return self.adapter.move_object(command.target or "current", command.model_dump())
+            if command.action in ("set_color", "extend", "rename", "hide", "show", "lock", "unlock"):
+                return self.adapter.style_object(command.action, command.model_dump())
             return self.adapter.delete_objects(command.model_dump())
         if isinstance(command, TradeCommand):
             if command.action in ("close", "close_all", "close_half"):

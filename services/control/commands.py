@@ -36,7 +36,7 @@ class DrawCommand(BaseModel):
 class ObjectCommand(BaseModel):
     kind: Literal["object"] = "object"
     action: Literal["move", "delete", "delete_all", "delete_kind", "rename",
-                    "set_color", "hide", "show", "lock", "unlock", "list"]
+                    "set_color", "extend", "hide", "show", "lock", "unlock", "list"]
     target: str | None = None  # имя объекта или "current"/"selected"
     object_kind: str | None = None  # для delete_kind: "trendline"/"hline"/…
     price: float | None = None

@@ -95,6 +95,17 @@ class MT5DrawingAdapter(MT5Adapter):
     def move_object(self, target: str, params: dict) -> ActionResult:
         return self._call("object_move", {"target": target, **_clean(params)}, f"объект перемещён: {target}")
 
+    def style_object(self, action: str, params: dict) -> ActionResult:
+        target = params.get("target") or "last"
+        if action == "set_color":
+            return self._call(
+                "object_color", {"target": target, "color": params.get("color")},
+                "цвет объекта изменён",
+            )
+        if action == "extend":
+            return self._call("object_extend", {"target": target}, "объект продлён")
+        return ActionResult(ok=False, message=f"стиль «{action}» пока не поддержан советником")
+
     def delete_objects(self, params: dict) -> ActionResult:
         return self._call("object_delete", _clean(params), "объекты удалены")
 

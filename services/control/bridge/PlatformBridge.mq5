@@ -18,6 +18,7 @@ input int PollMs = 200;   // период опроса очереди коман
 
 string g_in  = "platform_bridge\\in\\";
 string g_out = "platform_bridge\\out\\";
+string g_last = "";  // имя последнего созданного объекта (для «продли/покрась/удали последний»)
 
 //+------------------------------------------------------------------+
 int OnInit()
@@ -93,15 +94,42 @@ bool Execute(string op, string body, string &err)
    if(op == "draw_fib")         return DrawFib(body, err);
    if(op == "draw_text")        return DrawText(body, err);
    if(op == "object_delete")    return DeleteObjects(body);
+   if(op == "object_color")     return ColorLast(body, err);
+   if(op == "object_extend")    return ExtendLast(err);
    if(op == "object_list")      return true; // список отдаётся отдельной сборкой (не в MVP)
    err = "неизвестная операция: " + op;
+   return false;
+  }
+
+// Перекрасить последний созданный объект
+bool ColorLast(string body, string &err)
+  {
+   if(g_last == "" || ObjectFind(0, g_last) < 0) { err = "нет последнего объекта"; return false; }
+   color c = clrRed;
+   string want = JsonStr(body, "color");
+   if(want != "") { color parsed = StringToColor(want); if(parsed != CLR_NONE) c = parsed; }
+   return ObjectSetInteger(0, g_last, OBJPROP_COLOR, (long)c);
+  }
+
+// Продлить последний объект вправо (луч)
+bool ExtendLast(string &err)
+  {
+   if(g_last == "" || ObjectFind(0, g_last) < 0) { err = "нет последнего объекта"; return false; }
+   long type = ObjectGetInteger(0, g_last, OBJPROP_TYPE);
+   if(type == OBJ_TREND || type == OBJ_CHANNEL || type == OBJ_RAY)
+      return ObjectSetInteger(0, g_last, OBJPROP_RAY_RIGHT, 1);
+   err = "последний объект нельзя продлить";
    return false;
   }
 
 //+------------------------------------------------------------------+
 //| Рисующие помощники                                               |
 //+------------------------------------------------------------------+
-string NewName(string prefix) { return prefix + "_" + IntegerToString(GetTickCount()); }
+string NewName(string prefix)
+  {
+   g_last = prefix + "_" + IntegerToString(GetTickCount());
+   return g_last;
+  }
 
 bool DrawHLine(string body, string &err)
   {
@@ -176,10 +204,18 @@ bool DrawText(string body, string &err)
 
 bool DeleteObjects(string body)
   {
+   string target = JsonStr(body, "target");
+   if(target == "last")
+     {
+      if(g_last != "" && ObjectFind(0, g_last) >= 0) ObjectDelete(0, g_last);
+      g_last = "";
+      return true;
+     }
    string kind = JsonStr(body, "object_kind");
    if(kind == "")
      {
       ObjectsDeleteAll(0, "PCE_");
+      g_last = "";
       return true;
      }
    string prefix = (kind == "trendline") ? "PCE_T" : "PCE_H";

@@ -64,6 +64,29 @@ def test_thousands_word_number():
     assert parse("проведи линию на 4.5 тысячи").price == 4500.0
 
 
+def test_delete_last_object():
+    c = parse("удали последний уровень")
+    assert isinstance(c, ObjectCommand) and c.action == "delete" and c.target == "last"
+
+
+def test_recolor_last_object():
+    c = parse("покрась последнюю линию в красный")
+    assert c.action == "set_color" and c.target == "last" and c.color == "clrRed"
+    assert parse("сделай последнюю зелёной").color == "clrLimeGreen"
+
+
+def test_extend_object():
+    assert parse("продли трендовую").action == "extend"
+    assert parse("удлини последнюю линию").action == "extend"
+
+
+def test_delete_all_still_works_with_last_block():
+    from services.control.commands import ObjectCommand as OC
+
+    c = parse("удали все рисунки")
+    assert isinstance(c, OC) and c.action == "delete_all"
+
+
 def test_non_command_returns_none():
     assert parse("какие у меня правила риск-менеджмента?") is None
     assert parse("что такое зеркальный уровень") is None

@@ -49,6 +49,16 @@ def parse(text: str, llm_parser=None) -> Command | None:
     """Текст → Command или None (не команда — тогда это обычный вопрос к RAG)."""
     t = _normalize_numbers(text.strip().lower())
 
+    # --- манипуляции с последним объектом (до общего удаления) ---
+    if re.search(r"последн|крайн", t):
+        if re.search(r"удал|убер|сотр", t):
+            return ObjectCommand(action="delete", target="last")
+        color = _match_color(t)
+        if color and re.search(r"покрас|перекрас|цвет|сделай", t):
+            return ObjectCommand(action="set_color", target="last", color=color)
+    if re.search(r"продли|удлини|растяни", t):
+        return ObjectCommand(action="extend", target="last")
+
     # --- удаление / очистка ---
     if re.search(r"удал|убер|очист|сотр", t):
         if re.search(r"\bвсе\b|всё|все рисун|всю разметк|все объект", t):
@@ -140,3 +150,18 @@ def _looks_like_symbol_switch(t: str) -> bool:
 
 def _has_draw_verb(t: str) -> bool:
     return bool(re.search(r"нарисуй|проведи|отметь|начерти|добав|поставь|покажи|выдели", t))
+
+
+COLOR_WORDS = {
+    "красн": "clrRed", "зелён": "clrLimeGreen", "зелен": "clrLimeGreen",
+    "син": "clrDodgerBlue", "голуб": "clrDodgerBlue", "жёлт": "clrYellow",
+    "желт": "clrYellow", "оранж": "clrOrange", "бел": "clrWhite",
+    "фиолет": "clrMediumPurple", "сер": "clrGray", "чёрн": "clrBlack", "черн": "clrBlack",
+}
+
+
+def _match_color(t: str) -> str | None:
+    for word, color in COLOR_WORDS.items():
+        if word in t:
+            return color
+    return None
