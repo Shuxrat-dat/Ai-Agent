@@ -112,3 +112,6 @@ class PlatformAdapter:
 
     def close_position(self, params: dict) -> ActionResult:
         return ActionResult.unsupported(Capability.TRADE_CLOSE, self.platform)
+
+    def modify_position(self, params: dict) -> ActionResult:
+        return ActionResult.unsupported(Capability.TRADE_MODIFY, self.platform)

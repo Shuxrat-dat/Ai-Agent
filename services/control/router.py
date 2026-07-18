@@ -151,6 +151,8 @@ class Router:
                 return self.adapter.style_object(command.action, command.model_dump())
             return self.adapter.delete_objects(command.model_dump())
         if isinstance(command, TradeCommand):
+            if command.action in ("modify_sl", "modify_tp", "break_even"):
+                return self.adapter.modify_position(command.model_dump())
             if command.action in ("close", "close_all", "close_half"):
                 return self.adapter.close_position(command.model_dump())
             return self.adapter.place_order(command.model_dump())

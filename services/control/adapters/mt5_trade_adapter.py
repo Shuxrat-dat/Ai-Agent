@@ -14,7 +14,8 @@ MAGIC = 490001
 
 class MT5TradeAdapter(MT5DrawingAdapter):
     caps = frozenset(
-        MT5DrawingAdapter.caps | {Capability.TRADE_MARKET, Capability.TRADE_CLOSE}
+        MT5DrawingAdapter.caps
+        | {Capability.TRADE_MARKET, Capability.TRADE_CLOSE, Capability.TRADE_MODIFY}
     )
 
     def _init_mt5(self):
@@ -95,6 +96,51 @@ class MT5TradeAdapter(MT5DrawingAdapter):
             message=f"✅ {action} {symbol} {volume} лот по {price}",
             data={"ticket": result.order, "volume": volume, "price": price},
         )
+
+    def modify_position(self, params: dict) -> ActionResult:
+        gate = self._init_mt5()
+        if isinstance(gate, ActionResult):
+            return gate
+        mt5 = gate
+        try:
+            action = params.get("action")
+            positions = list(mt5.positions_get() or ())
+            if params.get("symbol"):
+                target = _resolve(mt5, params["symbol"])
+                positions = [p for p in positions if p.symbol == target]
+            if params.get("ticket"):
+                positions = [p for p in positions if p.ticket == params["ticket"]]
+            if not positions:
+                return ActionResult(ok=False, message="Позиция не найдена")
+
+            done, errors = 0, []
+            for pos in positions:
+                new_sl, new_tp = pos.sl, pos.tp
+                if action == "break_even":
+                    new_sl = pos.price_open
+                elif action == "modify_sl" and params.get("price") is not None:
+                    new_sl = float(params["price"])
+                elif action == "modify_tp" and params.get("price") is not None:
+                    new_tp = float(params["price"])
+                request = {
+                    "action": mt5.TRADE_ACTION_SLTP,
+                    "symbol": pos.symbol,
+                    "position": pos.ticket,
+                    "sl": new_sl,
+                    "tp": new_tp,
+                    "magic": MAGIC,
+                }
+                r = mt5.order_send(request)
+                if r is not None and r.retcode == mt5.TRADE_RETCODE_DONE:
+                    done += 1
+                else:
+                    errors.append(pos.symbol)
+        finally:
+            mt5.shutdown()
+
+        if errors:
+            return ActionResult(ok=done > 0, message=f"Изменено {done}, ошибки: {', '.join(errors)}")
+        return ActionResult(ok=True, message=f"✅ Изменено позиций: {done}")
 
     def close_position(self, params: dict) -> ActionResult:
         gate = self._init_mt5()

@@ -60,6 +60,14 @@ def parse(text: str, llm_parser=None) -> Command | None:
         return ObjectCommand(action="extend", target="last")
 
     # --- торговые команды (исполнение за гейтами: демо-счёт + подтверждение) ---
+    if re.search(r"безубыт|\bв бу\b", t):
+        return TradeCommand(action="break_even", symbol=_symbol_in(t))
+    m = re.search(rf"(?:стоп|стоплосс|sl).{{0,20}}?(?:на|до|в)\s*{_NUM}", t)
+    if m and re.search(r"передвин|перенес|подвинь|постав|измен|подтян", t):
+        return TradeCommand(action="modify_sl", price=_num(m.group(1)), symbol=_symbol_in(t))
+    m = re.search(rf"(?:тейк|тэйк|профит|tp).{{0,20}}?(?:на|до|в)\s*{_NUM}", t)
+    if m:
+        return TradeCommand(action="modify_tp", price=_num(m.group(1)), symbol=_symbol_in(t))
     if re.search(r"\bкупи\b|\bпокупай\b", t):
         return _trade("market_buy", t)
     if re.search(r"\bпродай\b|\bпродавай\b", t):

@@ -117,3 +117,32 @@ def test_trade_intents():
     assert parse("закрой все").action == "close_all"
     c = parse("закрой золото")
     assert isinstance(c, TradeCommand) and c.action == "close" and c.symbol == "XAUUSD"
+
+
+def test_modify_intents():
+    assert parse("переведи стоп в безубыток").action == "break_even"
+    c = parse("передвинь стоп на 3990")
+    assert c.action == "modify_sl" and c.price == 3990.0
+    assert parse("поставь тейк на 4050").action == "modify_tp"
+    assert parse("поставь тейк на 4050").price == 4050.0
+
+
+def test_modify_position_on_demo(demo_mt5, monkeypatch):
+    import sys
+    import types
+
+    mod = sys.modules["MetaTrader5"]
+    mod.TRADE_ACTION_SLTP = 6
+    pos = types.SimpleNamespace(
+        ticket=1, symbol="XAUUSD", sl=0.0, tp=0.0, price_open=4000.0, type=0, volume=0.1
+    )
+    mod.positions_get = lambda: (pos,)
+    r = MT5TradeAdapter(terminal_path="").modify_position({"action": "break_even"})
+    assert r.ok and "Изменено позиций: 1" in r.message
+    assert demo_mt5[-1]["sl"] == 4000.0  # стоп переставлен в цену входа
+
+
+def test_modify_refused_on_real(real_mt5):
+    r = MT5TradeAdapter(terminal_path="").modify_position({"action": "break_even"})
+    assert not r.ok and "заблокировано" in r.message
+    assert real_mt5 == []
