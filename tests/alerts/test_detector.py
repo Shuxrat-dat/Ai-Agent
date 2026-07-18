@@ -1,4 +1,4 @@
-from services.alerts.detector import detect_events
+from services.alerts.detector import detect_events, market_stale
 from services.analysis.features import Features, Level, TrendState
 
 
@@ -51,6 +51,12 @@ def test_breakout_crossing_whole_zone():
 def test_weak_levels_ignored():
     events = detect_events(_feats(4098.0, [WEAK]), prev_price=4090.0)
     assert events == []
+
+
+def test_market_stale():
+    assert market_stale("2026-07-18T12:00:00", "2026-07-18T12:00:00") is True  # тик не изменился
+    assert market_stale("2026-07-18T12:00:00", "2026-07-18T12:00:05") is False  # новый тик
+    assert market_stale(None, "2026-07-18T12:00:00") is False  # первый цикл
 
 
 def test_message_is_human_readable():

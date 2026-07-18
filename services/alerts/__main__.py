@@ -14,7 +14,7 @@ import time
 from datetime import datetime, timedelta
 
 from services.alerts.config import get_settings
-from services.alerts.detector import detect_events
+from services.alerts.detector import detect_events, market_stale
 from services.analysis.chart import render_chart
 from services.analysis.features import extract_features
 from services.md.client import MT5Client, MT5Error
@@ -55,13 +55,14 @@ def run_cycle(settings, notifier: TelegramNotifier, state: dict) -> int:
                     logger.warning("%s: снапшот не удался: %s", symbol, exc)
                     continue
 
-                tick_age = now - snap["tick"].time
-                # серверное время может отличаться от локального на часы (таймзона брокера) —
-                # сравниваем по модулю больших расхождений это не ловит, но выходные ловит
-                if abs(tick_age) > timedelta(minutes=settings.stale_tick_minutes) and abs(
-                    tick_age
-                ) > timedelta(hours=4):
-                    logger.info("%s: тик старый (%s) — рынок закрыт, пропуск", symbol, tick_age)
+                # «Рынок стоит» определяем по НЕобновлению тика между циклами — это
+                # не зависит от часового пояса брокера (сравнение серверного времени
+                # с локальным было ненадёжным). Нет нового тика за интервал → пропуск.
+                tick_iso = snap["tick"].time.isoformat()
+                prev_tick = state.setdefault("last_tick_time", {}).get(symbol)
+                state["last_tick_time"][symbol] = tick_iso
+                if market_stale(prev_tick, tick_iso):
+                    logger.info("%s: тик не обновился — рынок стоит, пропуск", symbol)
                     continue
 
                 feats = extract_features(symbol, snap)

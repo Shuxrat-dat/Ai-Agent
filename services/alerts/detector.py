@@ -38,6 +38,11 @@ class AlertEvent:
         )
 
 
+def market_stale(prev_tick_iso: str | None, current_tick_iso: str) -> bool:
+    """Рынок стоит, если тик не обновился с прошлого цикла (не зависит от таймзоны брокера)."""
+    return prev_tick_iso is not None and prev_tick_iso == current_tick_iso
+
+
 def detect_events(
     feats: Features,
     prev_price: float | None,
