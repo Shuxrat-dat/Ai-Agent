@@ -42,14 +42,25 @@ class AgentWorker(QObject):
     @pyqtSlot()
     def refresh_status(self) -> None:
         mt5_ok = False
-        llm_ok = False
         try:
             mt5_ok = self._brain.operator.adapter.bridge.is_bridge_alive(probe_timeout=2.0)
         except Exception:  # noqa: BLE001
             mt5_ok = False
+        self.statusUpdate.emit({"mt5": mt5_ok, "llm": _llm_alive(self._brain.llm)})
+
+
+def _llm_alive(llm) -> bool:
+    """Реальная проверка провайдера: для локальной модели — пинг Ollama, для облака —
+    наличие клиента (проверять квоту каждые 15с не будем)."""
+    name = getattr(llm, "name", "")
+    if name.startswith("ollama"):
         try:
-            self._brain.llm  # noqa: B018 — наличие клиента; полная проверка не нужна каждые 15с
-            llm_ok = True
+            import ollama
+
+            host = getattr(llm, "_client", None)
+            client = host if host is not None else ollama.Client()
+            client.list()
+            return True
         except Exception:  # noqa: BLE001
-            llm_ok = False
-        self.statusUpdate.emit({"mt5": mt5_ok, "llm": llm_ok})
+            return False
+    return bool(name)  # openai/иной облачный клиент сконструирован

@@ -8,6 +8,7 @@
 Запуск: uv run python -m services.desktop"""
 
 import logging
+import threading
 
 from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont
@@ -46,6 +47,7 @@ QPushButton:hover { background: #22303f; }
 
 class JarvisWindow(QWidget):
     submitRequested = pyqtSignal(str)
+    voiceHeard = pyqtSignal(str)  # из потока микрофона в UI-поток (только через сигнал!)
 
     def __init__(self, brain=None):
         super().__init__()
@@ -118,6 +120,7 @@ class JarvisWindow(QWidget):
         self.entry = QLineEdit()
         self.entry.setPlaceholderText("Команда: «нарисуй уровень на 4000» или вопрос…")
         self.entry.returnPressed.connect(self._on_enter)
+        self.voiceHeard.connect(lambda t: self._log_line("🎙 Вы", t))
         self.mic_btn = QPushButton("🎙")
         self.mic_btn.setObjectName("mic")
         self.mic_btn.setFixedWidth(46)
@@ -192,8 +195,9 @@ class JarvisWindow(QWidget):
             self._log_line("Джарвис", "Слушаю… (первый раз — секунду на загрузку модели)")
             transcriber = Transcriber("small")
             self._mic_listener = MicListener(transcriber, self._on_voice)
-            self._mic_thread = QThread(self)
-            self._mic_thread.run = self._mic_listener.run  # простой запуск блокирующего цикла
+            # Обычный поток, а не QThread: подмена QThread.run атрибутом не работает
+            # (start() зовёт виртуальный C++ run). Сигналы Qt потокобезопасны из любого потока.
+            self._mic_thread = threading.Thread(target=self._mic_listener.run, daemon=True)
             self._mic_thread.start()
             self.orb.set_state("listen")
         except Exception as exc:  # noqa: BLE001
@@ -205,21 +209,19 @@ class JarvisWindow(QWidget):
         if self._mic_listener is not None:
             self._mic_listener.stop()
         if self._mic_thread is not None:
-            self._mic_thread.quit()
-            self._mic_thread.wait(1500)
+            self._mic_thread.join(timeout=1.5)
         self._mic_listener = None
         self._mic_thread = None
         self.orb.set_state("idle")
 
     def _on_voice(self, transcript: str) -> None:
-        # из потока микрофона в UI-поток — через сигнал
+        # вызывается из потока микрофона — общаемся с UI ТОЛЬКО через сигналы
         from services.control.wake import extract_command
 
         command = extract_command(transcript)
         effective = command if command else transcript
-        self.submitRequested.emit(effective)
-        # показать, что услышали (в UI-поток)
-        QTimer.singleShot(0, lambda: self._log_line("🎙 Вы", transcript))
+        self.voiceHeard.emit(transcript)  # лог в UI-поток
+        self.submitRequested.emit(effective)  # команда в воркер
 
     # -- прочее --------------------------------------------------------------
 
