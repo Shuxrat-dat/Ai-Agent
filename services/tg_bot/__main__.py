@@ -24,8 +24,8 @@ def main() -> None:
         sys.exit("OPENAI_API_KEY не задан в .env (или установите LLM_PROVIDER=ollama)")
 
     kb_settings, store, search = build_search_service()
-    # Fail fast с понятной ошибкой, если Ollama не запущена или модель не скачана.
-    search.embedder.ensure_ready()
+    # Дождаться Ollama (до 3 мин), а не падать при автозапуске раньше неё.
+    search.embedder.wait_ready(timeout=180.0)
 
     llm = build_llm(llm_settings)
     logging.getLogger(__name__).info("LLM-провайдер: %s", llm.name)

@@ -1,9 +1,12 @@
 """Embeddings via a local Ollama daemon (GPU). Kept behind a small interface so the
 model/backend can be swapped without touching the pipeline (see ADR-0001)."""
 
+import logging
 import time
 
 from ollama import Client, ResponseError
+
+logger = logging.getLogger(__name__)
 
 
 class EmbeddingError(RuntimeError):
@@ -33,6 +36,21 @@ class OllamaEmbedder:
                 f"Модель '{self.model}' не найдена в Ollama. Выполните: ollama pull {self.model}"
             )
         self._ready = True
+
+    def wait_ready(self, timeout: float = 180.0, interval: float = 5.0) -> None:
+        """Дождаться готовности Ollama до `timeout` секунд, а не падать сразу.
+        Нужно при автозапуске: сервис может стартовать раньше Ollama (гонка при
+        загрузке Windows). По истечении таймаута пробрасывает последнюю ошибку."""
+        deadline = time.time() + timeout
+        while True:
+            try:
+                self.ensure_ready()
+                return
+            except EmbeddingError as exc:
+                if time.time() >= deadline:
+                    raise
+                logger.warning("Ollama ещё не готова — жду %.0fс (%s)", interval, exc)
+                time.sleep(interval)
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
